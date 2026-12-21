@@ -230,3 +230,12 @@ func (m DNSForwarderHostOverrideAliasModel) Value(_ context.Context, hostOverrid
 
 	return diags
 }
+
+// equalSettings reports whether two models hold the same pfSense settings (everything except computed values).
+func (m DNSForwarderHostOverrideModel) equalSettings(o DNSForwarderHostOverrideModel) bool {
+	return m.Host.Equal(o.Host) &&
+		m.Domain.Equal(o.Domain) &&
+		m.IPAddress.Equal(o.IPAddress) &&
+		m.Description.Equal(o.Description) &&
+		m.Aliases.Equal(o.Aliases)
+}

@@ -212,6 +212,22 @@ func (r *DNSForwarderHostOverrideResource) Update(ctx context.Context, req resou
 		return
 	}
 
+	var state *DNSForwarderHostOverrideResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Only the apply flag changed (typical right after an import, which records the default): nothing to send to
+	// pfSense, so keep the stored values and skip both the save and the apply.
+	if data.DNSForwarderHostOverrideModel.equalSettings(state.DNSForwarderHostOverrideModel) {
+		data.FQDN = state.FQDN
+		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+
+		return
+	}
+
 	var hostOverrideReq pfsense.DNSForwarderHostOverride
 	resp.Diagnostics.Append(data.Value(ctx, &hostOverrideReq)...)
 
