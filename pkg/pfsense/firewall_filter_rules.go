@@ -59,7 +59,7 @@ const firewallFilterRulesWriteCommandTemplate = "$n = json_decode(base64_decode(
 	"foreach (['ipprotocol','protocol','icmptype','gateway','tag','tagged','statetype','sched','direction'] as $f) { " +
 	"if (($w[$f] ?? '') !== '') { $r[$f] = $w[$f]; } } " +
 	"foreach (['disabled','log'] as $f) { if (!empty($w[$f])) { $r[$f] = ''; } } " +
-	"if ($g === 'floating') { $r['floating'] = 'yes'; if (!empty($w['quick'])) { $r['quick'] = 'yes'; } } $want[] = $r; } " +
+	"if ($g === 'floating') { $r['floating'] = 'yes'; } if (!empty($w['quick'])) { $r['quick'] = 'yes'; } $want[] = $r; } " +
 	"$used = []; $match = array_fill(0, count($want), null); " +
 	"foreach ($want as $i => $w) { foreach ($old as $j => $p) { if (!isset($used[$j]) && $key($p) === $key($w)) { $match[$i] = $j; $used[$j] = true; break; } } } " +
 	"foreach ($want as $i => $w) { if ($match[$i] !== null || $w['descr'] === '') { continue; } " +
@@ -70,8 +70,10 @@ const firewallFilterRulesWriteCommandTemplate = "$n = json_decode(base64_decode(
 	"foreach ($want as $i => $w) { $r = []; if ($match[$i] !== null) { $p = $old[$match[$i]]; " +
 	"foreach ($p as $f => $v) { if (!in_array($f, $modeled, true)) { $r[$f] = $v; } } } " +
 	"foreach ($w as $f => $v) { $r[$f] = $v; } " +
+	"if ($match[$i] !== null) { foreach (['ipprotocol','protocol','icmptype','gateway','tag','tagged','statetype','sched','direction'] as $f) { " +
+	"if (!isset($r[$f]) && isset($p[$f]) && $p[$f] === '') { $r[$f] = ''; } } } " +
 	"if (empty($r['tracker'])) { while (isset($trackers[(string) $next])) { $next++; } $r['tracker'] = (string) $next; $trackers[(string) $next] = true; } " +
-	"if (!isset($r['created'])) { $r['created'] = make_config_revision_entry(null, 'Terraform'); } " +
+	"if ($match[$i] === null && !isset($r['created'])) { $r['created'] = make_config_revision_entry(null, 'Terraform'); } " +
 	"if ($match[$i] === null || $key($old[$match[$i]]) !== $key($w)) { $r['updated'] = make_config_revision_entry(null, 'Terraform'); } " +
 	"$new[] = $r; } " +
 	"$group = []; $total = count($new) + count($assoc); $mi = 0; " +
@@ -231,9 +233,6 @@ func (rs FirewallFilterRules) validate() error {
 			return fmt.Errorf("%w, floating rule %d needs interfaces", ErrClientValidation, i)
 		}
 
-		if !floating && (r.Direction != "" || r.Quick) {
-			return fmt.Errorf("%w, rule %d: direction and quick are for floating rules", ErrClientValidation, i)
-		}
 	}
 
 	return nil
