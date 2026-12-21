@@ -55,6 +55,8 @@ type mutexes struct {
 	ExecutePHPCommand         sync.RWMutex
 	FirewallAlias             sync.RWMutex
 	FirewallFilterReload      sync.Mutex
+	FirewallNATApply          sync.Mutex
+	FirewallNATPortForward    sync.RWMutex
 }
 
 type Client struct {

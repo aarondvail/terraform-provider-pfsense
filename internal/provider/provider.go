@@ -205,6 +205,7 @@ func (p *pfSenseProvider) Configure(ctx context.Context, req provider.ConfigureR
 func (p *pfSenseProvider) DataSources(_ context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		NewDNSForwarderHostOverridesDataSource,
+		NewFirewallNATPortForwardsDataSource,
 		NewDNSResolverDomainOverridesDataSource,
 		NewDNSResolverHostOverridesDataSource,
 		NewFirewallAliasesDataSource,
@@ -217,6 +218,7 @@ func (p *pfSenseProvider) DataSources(_ context.Context) []func() datasource.Dat
 func (p *pfSenseProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewDNSForwarderHostOverrideResource,
+		NewFirewallNATPortForwardResource,
 		NewDNSResolverApplyResource,
 		NewDNSResolverConfigFileResource,
 		NewDNSResolverDomainOverrideResource,
@@ -234,6 +236,7 @@ func (p *pfSenseProvider) Actions(_ context.Context) []func() action.Action {
 	return []func() action.Action{
 		NewDHCPv4ApplyAction,
 		NewDNSForwarderApplyAction,
+		NewFirewallNATApplyAction,
 		NewDNSResolverApplyAction,
 		NewExecutePHPCommandAction,
 		NewFirewallFilterReloadAction,
