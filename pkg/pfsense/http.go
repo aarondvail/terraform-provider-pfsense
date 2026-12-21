@@ -100,7 +100,7 @@ func (pf *Client) call(ctx context.Context, method string, relativeURL url.URL, 
 		if pf.tokenKey != "" && pf.token != "" {
 			formValues.Set(pf.tokenKey, pf.token)
 		}
-		reqBytes := []byte(formValues.Encode())
+		reqBytes := []byte(encodeFormValues(*formValues))
 		reqBody = &reqBytes
 		reqBodyContentLength = int64(len(reqBytes))
 	}
