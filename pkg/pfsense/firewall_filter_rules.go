@@ -26,22 +26,23 @@ var FirewallFilterStateTypes = []string{"keep state", "sloppy state", "synproxy 
 // firewallFilterRulesReadCommandTemplate prints the rules of one group (an interface, interface group or "floating"),
 // in order. Separators and rules linked to a port forward (associated-rule-id) are left out: pfSense manages those
 // through the port forward.
-const firewallFilterRulesReadCommandTemplate = "$g = base64_decode('%s'); $o = []; " +
+const firewallFilterRulesReadCommandTemplate = "(function () { " + "$grp = base64_decode('%s'); $o = []; " +
 	"foreach ((config_get_path('filter/rule', []) ?: []) as $r) { if (!is_array($r) || isset($r['separator'])) { continue; } " +
-	"$rg = isset($r['floating']) ? 'floating' : ($r['interface'] ?? ''); if ($rg !== $g) { continue; } " +
-	"if (!empty($r['associated-rule-id'])) { continue; } $o[] = $r; } print_r(json_encode($o));"
+	"$rg = isset($r['floating']) ? 'floating' : ($r['interface'] ?? ''); if ($rg !== $grp) { continue; } " +
+	"if (!empty($r['associated-rule-id'])) { continue; } $o[] = $r; } print_r(json_encode($o));" +
+	" })();"
 
 // firewallFilterRulesWriteCommandTemplate replaces the rules of one group. Rules linked to a port forward keep their
 // position. Each new rule takes over the tracker, created time and unmodeled settings of the old rule it matches
 // (first an identical rule, then one with the same description, then by position), so log tracker ids stay stable.
 // Values arrive base64-encoded JSON, so none of them become PHP code.
-const firewallFilterRulesWriteCommandTemplate = "$n = json_decode(base64_decode('%s'), true); $g = $n['group']; " +
+const firewallFilterRulesWriteCommandTemplate = "(function () { " + "$n = json_decode(base64_decode('%s'), true); $grp = $n['group']; " +
 	"$modeled = ['type','interface','ipprotocol','protocol','icmptype','source','destination','gateway','descr','disabled'," +
 	"'log','tag','tagged','statetype','sched','direction','quick','floating']; " +
 	"$others = []; $old = []; $assoc = []; $gi = 0; " +
 	"foreach ((config_get_path('filter/rule', []) ?: []) as $r) { if (!is_array($r)) { continue; } " +
 	"$rg = isset($r['floating']) ? 'floating' : ($r['interface'] ?? ''); " +
-	"if (isset($r['separator']) || $rg !== $g) { $others[] = $r; continue; } " +
+	"if (isset($r['separator']) || $rg !== $grp) { $others[] = $r; continue; } " +
 	"if (!empty($r['associated-rule-id'])) { $assoc[$gi] = $r; } else { $old[] = $r; } $gi++; } " +
 	"$flags = ['disabled','log','quick','floating']; " +
 	"$key = function ($r) use ($modeled, $flags) { $k = []; foreach ($modeled as $f) { $v = $r[$f] ?? null; " +
@@ -59,7 +60,7 @@ const firewallFilterRulesWriteCommandTemplate = "$n = json_decode(base64_decode(
 	"foreach (['ipprotocol','protocol','icmptype','gateway','tag','tagged','statetype','sched','direction'] as $f) { " +
 	"if (($w[$f] ?? '') !== '') { $r[$f] = $w[$f]; } } " +
 	"foreach (['disabled','log'] as $f) { if (!empty($w[$f])) { $r[$f] = ''; } } " +
-	"if ($g === 'floating') { $r['floating'] = 'yes'; } if (!empty($w['quick'])) { $r['quick'] = 'yes'; } $want[] = $r; } " +
+	"if ($grp === 'floating') { $r['floating'] = 'yes'; } if (!empty($w['quick'])) { $r['quick'] = 'yes'; } $want[] = $r; } " +
 	"$used = []; $match = array_fill(0, count($want), null); " +
 	"foreach ($want as $i => $w) { foreach ($old as $j => $p) { if (!isset($used[$j]) && $key($p) === $key($w)) { $match[$i] = $j; $used[$j] = true; break; } } } " +
 	"foreach ($want as $i => $w) { if ($match[$i] !== null || $w['descr'] === '') { continue; } " +
@@ -81,8 +82,9 @@ const firewallFilterRulesWriteCommandTemplate = "$n = json_decode(base64_decode(
 	"foreach ($assoc as $r) { $group[] = $r; } while ($mi < count($new)) { $group[] = $new[$mi++]; } " +
 	"$list = array_merge($others, $group); " +
 	"if (function_exists('set_filter_rules_list')) { set_filter_rules_list($list); } else { config_set_path('filter/rule', $list); } " +
-	"$ok = write_config('Firewall: Rules - ' . $g . ' saved by Terraform'); if ($ok) { mark_subsystem_dirty('filter'); } " +
-	"print_r(json_encode(['ok' => (bool) $ok]));"
+	"$ok = write_config('Firewall: Rules - ' . $grp . ' saved by Terraform'); if ($ok) { mark_subsystem_dirty('filter'); } " +
+	"print_r(json_encode(['ok' => (bool) $ok]));" +
+	" })();"
 
 // FirewallFilterRule is one firewall rule. Empty strings mean "not set".
 type FirewallFilterRule struct {
