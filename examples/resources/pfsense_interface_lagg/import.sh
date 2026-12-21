@@ -1,0 +1,1 @@
+terraform import pfsense_interface_lagg.example lagg0

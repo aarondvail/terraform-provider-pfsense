@@ -1,0 +1,1 @@
+terraform import pfsense_gateway.example WAN_DHCP
