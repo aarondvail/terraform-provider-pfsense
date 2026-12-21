@@ -39,9 +39,14 @@ const natOutboundWriteCommandTemplate = "$n = json_decode(base64_decode('%s'), t
 	"foreach ($old as $k => $p) { if (is_array($p) && ($p['interface'] ?? '') == $r['interface'] && " +
 	"($p['source']['network'] ?? '') == $r['source']['network'] && (string) ($p['descr'] ?? '') == (string) $r['descr']) { " +
 	"foreach (['created', 'labels', 'force_category'] as $f) { if (isset($p[$f])) { $r[$f] = $p[$f]; } } " +
+	"foreach (['ipprotocol','protocol','sourceport','dstport','target','target_subnet','natport','poolopts','source_hash_key'] as $f) { " +
+	"if (!isset($r[$f]) && isset($p[$f]) && $p[$f] === '') { $r[$f] = ''; } } " +
+	"$keep = $p; " +
 	"unset($old[$k]); break; } } " +
 	"if (!isset($r['created'])) { $r['created'] = make_config_revision_entry(null, 'Terraform'); } " +
-	"$r['updated'] = make_config_revision_entry(null, 'Terraform'); $rules[] = $r; } " +
+	"$cmp = function ($x) { unset($x['created'], $x['updated']); ksort($x); return json_encode($x); }; " +
+	"if (!isset($keep) || $cmp($keep) !== $cmp($r)) { $r['updated'] = make_config_revision_entry(null, 'Terraform'); } " +
+	"elseif (isset($keep['updated'])) { $r['updated'] = $keep['updated']; } unset($keep); $rules[] = $r; } " +
 	"config_set_path('nat/outbound/mode', $n['mode']); config_set_path('nat/outbound/rule', $rules); " +
 	"$ok = write_config('Firewall: NAT: Outbound - saved by Terraform'); if ($ok) { mark_subsystem_dirty('natconf'); } " +
 	"print_r(json_encode(['ok' => (bool) $ok]));"
@@ -188,13 +193,13 @@ func (r NATOutboundRule) configMap() map[string]any {
 
 	destination := map[string]any{}
 	if r.Destination == "" || r.Destination == NATPortForwardAddressAny {
-		destination["any"] = true
+		destination["any"] = ""
 	} else {
 		destination["network"] = r.Destination
 	}
 
 	if r.DestinationNot {
-		destination["not"] = true
+		destination["not"] = ""
 	}
 
 	m["destination"] = destination
@@ -223,7 +228,7 @@ func (r NATOutboundRule) configMap() map[string]any {
 		"nosync":        r.NoSync,
 	} {
 		if value {
-			m[key] = true
+			m[key] = "" // pfSense stores flags as empty elements and tests them with isset()
 		}
 	}
 

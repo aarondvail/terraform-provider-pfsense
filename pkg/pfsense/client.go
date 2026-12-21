@@ -56,6 +56,7 @@ type mutexes struct {
 	FirewallAlias             sync.RWMutex
 	FirewallFilterReload      sync.Mutex
 	FirewallNATApply          sync.Mutex
+	FirewallFilterRules       sync.RWMutex
 	FirewallNATOutbound       sync.RWMutex
 	FirewallNATPortForward    sync.RWMutex
 }
