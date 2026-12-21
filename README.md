@@ -1,5 +1,12 @@
 # Terraform Provider for pfSense
 
+> [!NOTE]
+> **aarondvail fork.** The `vail` branch is upstream `main` plus the `feature/*` branches merged in, released to the
+> Terraform Registry as `aarondvail/pfsense` with versions `<upstream>-vail.N` (e.g. `0.22.0-vail.1`). Features are
+> offered back upstream from their `feature/*` branches; once one is merged there, it drops out of this branch.
+> Added here: `pfsense_dnsforwarder_hostoverride`, `pfsense_dnsforwarder_hostoverrides`, `pfsense_dnsforwarder_apply`.
+
+
 [![Registry](https://img.shields.io/badge/pfsense-Terraform%20Registry-blue)](https://registry.terraform.io/providers/marshallford/pfsense/latest/docs)
 [![Go Report Card](https://goreportcard.com/badge/github.com/marshallford/terraform-provider-pfsense)](https://goreportcard.com/report/github.com/marshallford/terraform-provider-pfsense)
 

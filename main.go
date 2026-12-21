@@ -33,7 +33,7 @@ func main() {
 	flag.Parse()
 
 	opts := providerserver.ServeOpts{
-		Address: "registry.terraform.io/marshallford/pfsense",
+		Address: "registry.terraform.io/aarondvail/pfsense",
 		Debug:   debug,
 	}
 
