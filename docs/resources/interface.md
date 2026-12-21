@@ -50,6 +50,11 @@ resource "pfsense_interface" "servers" {
 - `block_bogons` (Boolean) Block bogon networks. Usually only on WAN.
 - `block_private` (Boolean) Block traffic from private networks (RFC 1918) and loopback. Usually only on WAN.
 - `description` (String) Interface name shown in the GUI, e.g. 'LAN'.
+- `dhcp6_prefix_delegation_length` (String) ipv6_type dhcp6: prefix size to ask the ISP for, 'none' or 48-64 (e.g. '56').
+- `dhcp6_prefix_only` (Boolean) ipv6_type dhcp6: only request a prefix, not an address for this interface.
+- `dhcp6_send_prefix_hint` (Boolean) ipv6_type dhcp6: send the prefix size as a hint.
+- `dhcp6_use_ipv4_parent` (Boolean) ipv6_type dhcp6: request through the IPv4 link (PPPoE and similar).
+- `dhcp6_without_ra` (Boolean) ipv6_type dhcp6: don't wait for a router advertisement (some ISPs need this).
 - `enabled` (Boolean) Enable the interface.
 - `ipv4_address` (String) Static IPv4 address.
 - `ipv4_gateway` (String) Upstream IPv4 gateway name for a static WAN-type interface.
@@ -62,6 +67,8 @@ resource "pfsense_interface" "servers" {
 - `mss` (String) MSS clamping value.
 - `mtu` (String) MTU. Unset for the default.
 - `spoof_mac` (String) MAC address to use instead of the device's own.
+- `track6_interface` (String) ipv6_type track6: interface whose delegated prefix this one uses, e.g. 'wan'.
+- `track6_prefix_id` (String) ipv6_type track6: which /64 of the delegated prefix, in hex as the GUI shows it ('0', '1', 'a' ...). Each tracking interface needs its own.
 
 ## Import
 

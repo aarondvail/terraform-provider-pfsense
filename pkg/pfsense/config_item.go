@@ -30,7 +30,13 @@ var (
 	configKindLAGG     = configItemKind{Kind: "lagg", Path: "laggs/lagg", List: true, KeyField: "laggif"}             //nolint:gochecknoglobals
 	configKindIface    = configItemKind{Kind: "interface", Path: "interfaces"}                                        //nolint:gochecknoglobals
 	configKindDHCPd    = configItemKind{Kind: "dhcpd", Path: "dhcpd"}                                                 //nolint:gochecknoglobals
+	configKindDHCPd6   = configItemKind{Kind: "dhcpd6", Path: "dhcpdv6"}                                              //nolint:gochecknoglobals
 )
+
+// configKindDHCP6Map is the DHCPv6 static mapping list of one interface, keyed by DUID.
+func configKindDHCP6Map(iface string) configItemKind {
+	return configItemKind{Kind: "dhcp6map", Path: "dhcpdv6/" + iface + "/staticmap", List: true, KeyField: "duid"}
+}
 
 // configItemPrelude decodes the request into $in inside a closure, so the command never touches pfSense globals
 // (pfSense keeps its own settings in $g).
@@ -60,7 +66,7 @@ const configItemWriteBody = "$created = ($old === null); $new = $old ?? ($in['li
 	"if ($in['list']) { if ($idx === null) { $items[] = $new; } else { $items[$idx] = $new; } } else { $items[$in['key']] = $new; } " +
 	"config_set_path($in['path'], $items); " +
 	"if (!write_config('Terraform: ' . $in['kind'] . ' ' . $in['key'] . ' saved')) { print_r(json_encode(['ok' => false])); return; } " +
-	"switch ($in['kind']) { case 'interface': mark_subsystem_dirty('interfaces'); break; case 'dhcpd': mark_subsystem_dirty('dhcpd'); break; " +
+	"switch ($in['kind']) { case 'interface': mark_subsystem_dirty('interfaces'); break; case 'dhcpd': mark_subsystem_dirty('dhcpd'); break; case 'dhcpd6': case 'dhcp6map': mark_subsystem_dirty('dhcpd6'); break; " +
 	"case 'gateway': mark_subsystem_dirty('staticroutes'); break; } " +
 	"if ($in['apply']) { switch ($in['kind']) { " +
 	"case 'vlan': interface_vlan_configure($new); $applied = true; break; " +
@@ -86,12 +92,13 @@ const configItemDeleteBody = "if ($old === null) { print_r(json_encode(['ok' => 
 	"foreach (config_get_path('nat/outbound/rule', []) as $r) { if (($r['interface'] ?? '') === $k) { $used[] = 'outbound NAT'; break; } } " +
 	"foreach (config_get_path('gateways/gateway_item', []) as $gw) { if (($gw['interface'] ?? '') === $k) { $used[] = 'gateway ' . $gw['name']; } } " +
 	"foreach (config_get_path('bridges/bridged', []) as $b) { if ($has($b['members'] ?? '', $k)) { $used[] = 'bridge ' . $b['bridgeif']; } } " +
-	"if (config_path_enabled('dhcpd/' . $k)) { $used[] = 'DHCP server'; } break; } " +
+	"if (config_path_enabled('dhcpd/' . $k)) { $used[] = 'DHCP server'; } if (config_path_enabled('dhcpdv6/' . $k)) { $used[] = 'DHCPv6 server'; } " +
+	"foreach (config_get_path('interfaces', []) as $n => $c) { if (($c['track6-interface'] ?? '') === $k) { $used[] = 'interface ' . $n . ' (tracks its IPv6 prefix)'; } } break; } " +
 	"if (!empty($used)) { print_r(json_encode(['ok' => false, 'inuse' => array_values(array_unique($used))])); return; } " +
 	"if ($in['kind'] === 'interface') { interface_bring_down($k, true); } " +
 	"if (in_array($in['kind'], ['vlan', 'bridge', 'lagg'], true)) { pfSense_interface_destroy($k); } " +
 	"if ($in['list']) { unset($items[$idx]); $items = array_values($items); } else { unset($items[$k]); } " +
-	"config_set_path($in['path'], $items); if ($in['kind'] === 'interface') { config_del_path('dhcpd/' . $k); } " +
+	"config_set_path($in['path'], $items); if ($in['kind'] === 'interface') { config_del_path('dhcpd/' . $k); config_del_path('dhcpdv6/' . $k); } if ($in['kind'] === 'dhcp6map') { mark_subsystem_dirty('dhcpd6'); } " +
 	"$ok = write_config('Terraform: ' . $in['kind'] . ' ' . $k . ' deleted'); " +
 	"if ($ok && in_array($in['kind'], ['schedule', 'gateway', 'interface'], true)) { filter_configure(); } " +
 	"print_r(json_encode(['ok' => (bool) $ok])); })();"

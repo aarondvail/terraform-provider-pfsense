@@ -179,6 +179,12 @@ func ValidateIPAddress(addr string, addrFamily string) error {
 		return fmt.Errorf("%w, not a valid ip address", ErrClientValidation)
 	}
 
+	// pfSense stores the address as written, but it is read back in canonical form: a different spelling would make
+	// Terraform report an inconsistent result. Ask for the canonical spelling up front (matters for IPv6).
+	if parsedAddr.String() != addr {
+		return fmt.Errorf("%w, write the address as %s", ErrClientValidation, parsedAddr.String())
+	}
+
 	switch addrFamily {
 	case "IPv4":
 		if !parsedAddr.Is4() {
