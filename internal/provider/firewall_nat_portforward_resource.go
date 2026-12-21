@@ -116,6 +116,9 @@ func (r *FirewallNATPortForwardResource) Schema(_ context.Context, _ resource.Sc
 			"associated_rule_id": schema.StringAttribute{
 				Description: FirewallNATPortForwardModel{}.descriptions()["associated_rule_id"].Description,
 				Computed:    true,
+				PlanModifiers: []planmodifier.String{
+					natAssociatedRuleIDModifier{},
+				},
 			},
 			"apply": schema.BoolAttribute{
 				Description:         applyDescription,
@@ -316,4 +319,32 @@ func (r *FirewallNATPortForwardResource) ImportState(ctx context.Context, req re
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("destination_address"), types.StringValue(key.DestinationAddress))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("destination_port"), stringOrNull(key.DestinationPort))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("apply"), types.BoolValue(defaultApply))...)
+}
+
+// natAssociatedRuleIDModifier keeps the associated filter rule id from state unless filter_rule_association changes,
+// so an update that does not touch the association does not show the id as "known after apply".
+type natAssociatedRuleIDModifier struct{}
+
+func (natAssociatedRuleIDModifier) Description(_ context.Context) string {
+	return "Keeps the prior associated rule id unless filter_rule_association changes."
+}
+
+func (m natAssociatedRuleIDModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (natAssociatedRuleIDModifier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() || !req.PlanValue.IsUnknown() {
+		return
+	}
+
+	var planned, prior types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("filter_rule_association"), &planned)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("filter_rule_association"), &prior)...)
+
+	if resp.Diagnostics.HasError() || planned.IsUnknown() || !planned.Equal(prior) {
+		return
+	}
+
+	resp.PlanValue = req.StateValue
 }
