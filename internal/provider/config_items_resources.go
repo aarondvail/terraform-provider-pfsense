@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -459,6 +460,13 @@ type InterfaceModel struct {
 	SpoofMAC     types.String `tfsdk:"spoof_mac"`
 	BlockPrivate types.Bool   `tfsdk:"block_private"`
 	BlockBogons  types.Bool   `tfsdk:"block_bogons"`
+	PDLength     types.String `tfsdk:"dhcp6_prefix_delegation_length"`
+	PrefixOnly   types.Bool   `tfsdk:"dhcp6_prefix_only"`
+	SendHint     types.Bool   `tfsdk:"dhcp6_send_prefix_hint"`
+	UseIPv4      types.Bool   `tfsdk:"dhcp6_use_ipv4_parent"`
+	WithoutRA    types.Bool   `tfsdk:"dhcp6_without_ra"`
+	Track6If     types.String `tfsdk:"track6_interface"`
+	Track6ID     types.String `tfsdk:"track6_prefix_id"`
 	Apply        types.Bool   `tfsdk:"apply"`
 }
 
@@ -469,6 +477,9 @@ func (m *InterfaceModel) set(i pfsense.Interface) {
 	m.IPv6Type, m.IPv6Address, m.IPv6Prefix, m.IPv6Gateway = types.StringValue(i.IPv6Type), stringOrNull(i.IPv6Address), stringOrNull(i.IPv6Prefix), stringOrNull(i.IPv6Gateway)
 	m.MTU, m.MSS, m.SpoofMAC = stringOrNull(i.MTU), stringOrNull(i.MSS), stringOrNull(i.SpoofMAC)
 	m.BlockPrivate, m.BlockBogons = types.BoolValue(i.BlockPrivate), types.BoolValue(i.BlockBogons)
+	m.PDLength, m.PrefixOnly, m.SendHint = stringOrNull(i.DHCP6PDLength), types.BoolValue(i.DHCP6PrefixOnly), types.BoolValue(i.DHCP6SendHint)
+	m.UseIPv4, m.WithoutRA = types.BoolValue(i.DHCP6UseIPv4), types.BoolValue(i.DHCP6WithoutRA)
+	m.Track6If, m.Track6ID = stringOrNull(i.Track6Interface), stringOrNull(i.Track6PrefixID)
 }
 
 func (m InterfaceModel) value() pfsense.Interface {
@@ -477,7 +488,10 @@ func (m InterfaceModel) value() pfsense.Interface {
 		IPv4Prefix: m.IPv4Prefix.ValueString(), IPv4Gateway: m.IPv4Gateway.ValueString(), IPv6Type: m.IPv6Type.ValueString(),
 		IPv6Address: m.IPv6Address.ValueString(), IPv6Prefix: m.IPv6Prefix.ValueString(), IPv6Gateway: m.IPv6Gateway.ValueString(),
 		MTU: m.MTU.ValueString(), MSS: m.MSS.ValueString(), SpoofMAC: m.SpoofMAC.ValueString(),
-		BlockPrivate: m.BlockPrivate.ValueBool(), BlockBogons: m.BlockBogons.ValueBool()}
+		BlockPrivate: m.BlockPrivate.ValueBool(), BlockBogons: m.BlockBogons.ValueBool(),
+		DHCP6PDLength: m.PDLength.ValueString(), DHCP6PrefixOnly: m.PrefixOnly.ValueBool(), DHCP6SendHint: m.SendHint.ValueBool(),
+		DHCP6UseIPv4: m.UseIPv4.ValueBool(), DHCP6WithoutRA: m.WithoutRA.ValueBool(),
+		Track6Interface: m.Track6If.ValueString(), Track6PrefixID: m.Track6ID.ValueString()}
 }
 
 type InterfaceResource struct{ ciCore[InterfaceModel] }
@@ -549,7 +563,16 @@ func (r *InterfaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"spoof_mac":     ciOpt("MAC address to use instead of the device's own."),
 			"block_private": ciBool("Block traffic from private networks (RFC 1918) and loopback. Usually only on WAN.", false),
 			"block_bogons":  ciBool("Block bogon networks. Usually only on WAN.", false),
-			"apply":         ciApply(),
+			"dhcp6_prefix_delegation_length": ciOpt("ipv6_type dhcp6: prefix size to ask the ISP for, 'none' or 48-64 (e.g. '56').",
+				stringvalidator.RegexMatches(regexp.MustCompile(`^(none|4[89]|5[0-9]|6[0-4])$`), "'none' or 48-64")),
+			"dhcp6_prefix_only":      ciBool("ipv6_type dhcp6: only request a prefix, not an address for this interface.", false),
+			"dhcp6_send_prefix_hint": ciBool("ipv6_type dhcp6: send the prefix size as a hint.", false),
+			"dhcp6_use_ipv4_parent":  ciBool("ipv6_type dhcp6: request through the IPv4 link (PPPoE and similar).", false),
+			"dhcp6_without_ra":       ciBool("ipv6_type dhcp6: don't wait for a router advertisement (some ISPs need this).", false),
+			"track6_interface":       ciOpt("ipv6_type track6: interface whose delegated prefix this one uses, e.g. 'wan'."),
+			"track6_prefix_id": ciOpt("ipv6_type track6: which /64 of the delegated prefix, in hex as the GUI shows it ('0', '1', 'a' ...). Each tracking interface needs its own.",
+				stringvalidator.RegexMatches(regexp.MustCompile(`^[0-9a-f]{1,4}$`), "lower-case hex")),
+			"apply": ciApply(),
 		},
 	}
 }

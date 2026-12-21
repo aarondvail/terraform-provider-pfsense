@@ -476,6 +476,15 @@ type Interface struct {
 	SpoofMAC     string
 	BlockPrivate bool
 	BlockBogons  bool
+
+	// IPv6 options for ipv6_type dhcp6 (WAN asking the ISP) and track6 (LAN using a delegated prefix).
+	DHCP6PDLength   string // "none" or 48-64
+	DHCP6PrefixOnly bool
+	DHCP6SendHint   bool
+	DHCP6UseIPv4    bool
+	DHCP6WithoutRA  bool
+	Track6Interface string
+	Track6PrefixID  string // hex, as the GUI shows it
 }
 
 func (Interface) Privileges() Privileges { return ifacePrivileges(PrivInterfaces) }
@@ -518,6 +527,19 @@ func parseInterface(name string, item map[string]json.RawMessage) Interface {
 		i.IPv6Prefix = rawString(item, "subnetv6")
 	}
 
+	switch i.IPv6Type {
+	case "dhcp6":
+		i.DHCP6PDLength = pdLenFromConfig(rawString(item, "dhcp6-ia-pd-len"))
+		i.DHCP6PrefixOnly, i.DHCP6SendHint = rawFlag(item, "dhcp6prefixonly"), rawFlag(item, "dhcp6-ia-pd-send-hint")
+		i.DHCP6UseIPv4, i.DHCP6WithoutRA = rawFlag(item, "dhcp6usev4iface"), rawFlag(item, "dhcp6withoutra")
+	case "track6":
+		i.Track6Interface = rawString(item, "track6-interface")
+		i.Track6PrefixID = prefixIDFromConfig(rawString(item, "track6-prefix-id"))
+		if i.Track6PrefixID == "" {
+			i.Track6PrefixID = "0"
+		}
+	}
+
 	return i
 }
 
@@ -536,6 +558,22 @@ func (i Interface) validate() error {
 
 	if (i.IPv6Type == "static") != (i.IPv6Address != "") || (i.IPv6Address != "") != (i.IPv6Prefix != "") {
 		return fmt.Errorf("%w, interface %s: static IPv6 needs ipv6_address and ipv6_prefix (and only static has them)", ErrClientValidation, i.Name)
+	}
+
+	if i.IPv6Type != "dhcp6" && (i.DHCP6PDLength != "" || i.DHCP6PrefixOnly || i.DHCP6SendHint || i.DHCP6UseIPv4 || i.DHCP6WithoutRA) {
+		return fmt.Errorf("%w, interface %s: the dhcp6_* options need ipv6_type dhcp6", ErrClientValidation, i.Name)
+	}
+
+	if _, err := pdLenToConfig(i.DHCP6PDLength); err != nil {
+		return err
+	}
+
+	if (i.IPv6Type == "track6") != (i.Track6Interface != "") || (i.Track6PrefixID != "" && i.IPv6Type != "track6") {
+		return fmt.Errorf("%w, interface %s: ipv6_type track6 needs track6_interface (and only track6 has track6_*)", ErrClientValidation, i.Name)
+	}
+
+	if _, err := prefixIDToConfig(i.Track6PrefixID); err != nil {
+		return err
 	}
 
 	return nil
@@ -565,7 +603,15 @@ func (i Interface) request() configItemRequest {
 		"gateway": setOrNil(i.IPv4Gateway), "ipaddrv6": setOrNil(ipaddrv6), "subnetv6": setOrNil(i.IPv6Prefix),
 		"gatewayv6": setOrNil(i.IPv6Gateway), "mtu": setOrNil(i.MTU), "mss": setOrNil(i.MSS), "spoofmac": setOrNil(i.SpoofMAC),
 	}
-	req.Flags = map[string]bool{"enable": i.Enabled, "blockpriv": i.BlockPrivate, "blockbogons": i.BlockBogons}
+	req.Flags = map[string]bool{"enable": i.Enabled, "blockpriv": i.BlockPrivate, "blockbogons": i.BlockBogons,
+		"dhcp6prefixonly": i.DHCP6PrefixOnly, "dhcp6-ia-pd-send-hint": i.DHCP6SendHint, "dhcp6usev4iface": i.DHCP6UseIPv4,
+		"dhcp6withoutra": i.DHCP6WithoutRA}
+
+	pd, _ := pdLenToConfig(i.DHCP6PDLength)
+	prefixID, _ := prefixIDToConfig(i.Track6PrefixID)
+	req.Set["dhcp6-ia-pd-len"] = setOrNil(pd)
+	req.Set["track6-interface"] = setOrNil(i.Track6Interface)
+	req.Set["track6-prefix-id"] = setOrNil(prefixID)
 
 	return req
 }
