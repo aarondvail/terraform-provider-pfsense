@@ -3,6 +3,8 @@ package pfsense
 const (
 	PrivDiagnosticsCommand            = "WebCfg - Diagnostics: Command"
 	PrivDiagnosticsEditFile           = "WebCfg - Diagnostics: Edit File"
+	PrivDNSForwarder                  = "WebCfg - Services: DNS Forwarder"
+	PrivDNSForwarderEditHost          = "WebCfg - Services: DNS Forwarder: Edit host"
 	PrivDNSResolver                   = "WebCfg - Services: DNS Resolver"
 	PrivDNSResolverEditHost           = "WebCfg - Services: DNS Resolver: Edit host"
 	PrivDNSResolverEditDomainOverride = "WebCfg - Services: DNS Resolver: Edit Domain Override"

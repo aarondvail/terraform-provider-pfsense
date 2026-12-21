@@ -46,6 +46,8 @@ type mutexes struct {
 	GlobalWrite               sync.Mutex
 	DHCPv4Apply               sync.Mutex   // TODO one per iface.
 	DHCPv4StaticMapping       sync.RWMutex // TODO one per iface.
+	DNSForwarderApply         sync.Mutex
+	DNSForwarderHostOverride  sync.RWMutex
 	DNSResolverApply          sync.Mutex
 	DNSResolverConfigFile     sync.RWMutex
 	DNSResolverHostOverride   sync.RWMutex
