@@ -219,6 +219,7 @@ func (p *pfSenseProvider) Resources(_ context.Context) []func() resource.Resourc
 	return []func() resource.Resource{
 		NewDNSForwarderHostOverrideResource,
 		NewFirewallNATPortForwardResource,
+		NewFirewallNATOutboundResource,
 		NewDNSResolverApplyResource,
 		NewDNSResolverConfigFileResource,
 		NewDNSResolverDomainOverrideResource,
