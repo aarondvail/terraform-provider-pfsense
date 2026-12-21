@@ -26,14 +26,15 @@ var NATOutboundModes = []string{ //nolint:gochecknoglobals
 var NATOutboundIPProtocols = []string{"inet", "inet6", "inet46"} //nolint:gochecknoglobals
 
 // natOutboundReadCommand returns the outbound NAT mode and rules, in order.
-const natOutboundReadCommand = "$o = ['mode' => (string) config_get_path('nat/outbound/mode', 'automatic'), 'rules' => []]; " +
+const natOutboundReadCommand = "(function () { " + "$o = ['mode' => (string) config_get_path('nat/outbound/mode', 'automatic'), 'rules' => []]; " +
 	"foreach ((config_get_path('nat/outbound/rule', []) ?: []) as $v) { if (is_array($v)) { $o['rules'][] = $v; } } " +
-	"print_r(json_encode($o));"
+	"print_r(json_encode($o));" +
+	" })();"
 
 // natOutboundWriteCommandTemplate replaces the outbound NAT mode and rules in one config write. The new settings arrive
 // base64-encoded JSON, so no value becomes PHP code. Fields Terraform does not model (labels, force_category) are kept
 // for rules whose interface, source and description are unchanged, and created/updated are recorded like the GUI does.
-const natOutboundWriteCommandTemplate = "$n = json_decode(base64_decode('%s'), true); " +
+const natOutboundWriteCommandTemplate = "(function () { " + "$n = json_decode(base64_decode('%s'), true); " +
 	"$old = config_get_path('nat/outbound/rule', []) ?: []; $rules = []; " +
 	"foreach ($n['rules'] as $r) { " +
 	"foreach ($old as $k => $p) { if (is_array($p) && ($p['interface'] ?? '') == $r['interface'] && " +
@@ -49,7 +50,8 @@ const natOutboundWriteCommandTemplate = "$n = json_decode(base64_decode('%s'), t
 	"elseif (isset($keep['updated'])) { $r['updated'] = $keep['updated']; } unset($keep); $rules[] = $r; } " +
 	"config_set_path('nat/outbound/mode', $n['mode']); config_set_path('nat/outbound/rule', $rules); " +
 	"$ok = write_config('Firewall: NAT: Outbound - saved by Terraform'); if ($ok) { mark_subsystem_dirty('natconf'); } " +
-	"print_r(json_encode(['ok' => (bool) $ok]));"
+	"print_r(json_encode(['ok' => (bool) $ok]));" +
+	" })();"
 
 // NATOutboundRule is one outbound NAT (source NAT) rule. Empty strings mean "not set".
 type NATOutboundRule struct {
