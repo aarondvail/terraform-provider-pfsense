@@ -12,6 +12,8 @@ const (
 	PrivDHCPServerEditStaticMapping   = "WebCfg - Services: DHCP Server: Edit static mapping"
 	PrivFirewallAliases               = "WebCfg - Firewall: Aliases"
 	PrivFirewallAliasEdit             = "WebCfg - Firewall: Alias: Edit"
+	PrivFirewallNATPortForward        = "WebCfg - Firewall: NAT: Port Forward"
+	PrivFirewallNATPortForwardEdit    = "WebCfg - Firewall: NAT: Port Forward: Edit"
 	PrivFilterReloadStatus            = "WebCfg - Status: Filter Reload Status"
 	PrivPackageManagerInstall         = "WebCfg - System: Package Manager: Install Package"
 )
