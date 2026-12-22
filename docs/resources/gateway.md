@@ -35,7 +35,7 @@ resource "pfsense_gateway" "lab" {
 
 - `gateway` (String) Gateway IP address, or 'dynamic' for DHCP/PPP/VPN interfaces.
 - `interface` (String) Interface the gateway is on ('wan', 'opt4' ...).
-- `name` (String) Gateway name, e.g. 'WAN_DHCP'.
+- `name` (String) Gateway name, e.g. 'WAN_DHCP'. Changing it renames the gateway in place and moves every rule, route, gateway group member, default gateway and interface that uses it to the new name. In a for_each keyed by name, add a `moved` block so Terraform treats it as the same gateway.
 
 ### Optional
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -400,7 +401,8 @@ func (r *GatewayResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"(System > Routing > Gateways). Deleting one that a rule, route, interface or group uses is refused." +
 			privilegesMarkdown(pfsense.Gateway{}),
 		Attributes: map[string]schema.Attribute{
-			"name":            ciKey("Gateway name, e.g. 'WAN_DHCP'."),
+			"name": ciReq("Gateway name, e.g. 'WAN_DHCP'. Changing it renames the gateway in place and moves every rule, " +
+				"route, gateway group member, default gateway and interface that uses it to the new name."),
 			"interface":       ciReq("Interface the gateway is on ('wan', 'opt4' ...)."),
 			"gateway":         ciReq("Gateway IP address, or 'dynamic' for DHCP/PPP/VPN interfaces."),
 			"ip_protocol":     ciDefault("Address family: 'inet' (default) or 'inet6'.", "inet", stringvalidator.OneOf("inet", "inet6")),
@@ -428,6 +430,27 @@ func (r *GatewayResource) Read(ctx context.Context, req resource.ReadRequest, re
 }
 
 func (r *GatewayResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var state, plan GatewayModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if from, to := state.Name.ValueString(), plan.Name.ValueString(); from != to {
+		moved, err := r.client.RenameGateway(ctx, from, to)
+		if addError(&resp.Diagnostics, "Error renaming gateway", err) {
+			return
+		}
+
+		if len(moved) > 0 {
+			resp.Diagnostics.AddWarning("Gateway renamed", fmt.Sprintf("%s is now %s; moved to the new name: %s. "+
+				"Update any Terraform config that still says %s (rules, groups) or the next plan will set it back.",
+				from, to, strings.Join(moved, ", "), from))
+		}
+	}
+
 	r.update(ctx, req, resp)
 }
 
