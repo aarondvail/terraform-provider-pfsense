@@ -23,14 +23,15 @@ type configItemKind struct {
 }
 
 var (
-	configKindSchedule = configItemKind{Kind: "schedule", Path: "schedules/schedule", List: true, KeyField: "name"}   //nolint:gochecknoglobals
-	configKindGateway  = configItemKind{Kind: "gateway", Path: "gateways/gateway_item", List: true, KeyField: "name"} //nolint:gochecknoglobals
-	configKindVLAN     = configItemKind{Kind: "vlan", Path: "vlans/vlan", List: true, KeyField: "vlanif"}             //nolint:gochecknoglobals
-	configKindBridge   = configItemKind{Kind: "bridge", Path: "bridges/bridged", List: true, KeyField: "bridgeif"}    //nolint:gochecknoglobals
-	configKindLAGG     = configItemKind{Kind: "lagg", Path: "laggs/lagg", List: true, KeyField: "laggif"}             //nolint:gochecknoglobals
-	configKindIface    = configItemKind{Kind: "interface", Path: "interfaces"}                                        //nolint:gochecknoglobals
-	configKindDHCPd    = configItemKind{Kind: "dhcpd", Path: "dhcpd"}                                                 //nolint:gochecknoglobals
-	configKindDHCPd6   = configItemKind{Kind: "dhcpd6", Path: "dhcpdv6"}                                              //nolint:gochecknoglobals
+	configKindSchedule = configItemKind{Kind: "schedule", Path: "schedules/schedule", List: true, KeyField: "name"}    //nolint:gochecknoglobals
+	configKindGateway  = configItemKind{Kind: "gateway", Path: "gateways/gateway_item", List: true, KeyField: "name"}  //nolint:gochecknoglobals
+	configKindVLAN     = configItemKind{Kind: "vlan", Path: "vlans/vlan", List: true, KeyField: "vlanif"}              //nolint:gochecknoglobals
+	configKindBridge   = configItemKind{Kind: "bridge", Path: "bridges/bridged", List: true, KeyField: "bridgeif"}     //nolint:gochecknoglobals
+	configKindLAGG     = configItemKind{Kind: "lagg", Path: "laggs/lagg", List: true, KeyField: "laggif"}              //nolint:gochecknoglobals
+	configKindIface    = configItemKind{Kind: "interface", Path: "interfaces"}                                         //nolint:gochecknoglobals
+	configKindDHCPd    = configItemKind{Kind: "dhcpd", Path: "dhcpd"}                                                  //nolint:gochecknoglobals
+	configKindDHCPd6   = configItemKind{Kind: "dhcpd6", Path: "dhcpdv6"}                                               //nolint:gochecknoglobals
+	configKindGWGroup  = configItemKind{Kind: "gwgroup", Path: "gateways/gateway_group", List: true, KeyField: "name"} //nolint:gochecknoglobals
 )
 
 // configKindDHCP6Map is the DHCPv6 static mapping list of one interface, keyed by DUID.
@@ -67,7 +68,7 @@ const configItemWriteBody = "$created = ($old === null); $new = $old ?? ($in['li
 	"config_set_path($in['path'], $items); " +
 	"if (!write_config('Terraform: ' . $in['kind'] . ' ' . $in['key'] . ' saved')) { print_r(json_encode(['ok' => false])); return; } " +
 	"switch ($in['kind']) { case 'interface': mark_subsystem_dirty('interfaces'); break; case 'dhcpd': mark_subsystem_dirty('dhcpd'); break; case 'dhcpd6': case 'dhcp6map': mark_subsystem_dirty('dhcpd6'); break; " +
-	"case 'gateway': mark_subsystem_dirty('staticroutes'); break; } " +
+	"case 'gateway': mark_subsystem_dirty('staticroutes'); break; case 'gwgroup': mark_subsystem_dirty('staticroutes'); mark_subsystem_dirty('gwgroup.' . $in['key']); break; } " +
 	"if ($in['apply']) { switch ($in['kind']) { " +
 	"case 'vlan': interface_vlan_configure($new); $applied = true; break; " +
 	"case 'bridge': interface_bridge_configure($new); $applied = true; break; " +
@@ -84,6 +85,10 @@ const configItemDeleteBody = "if ($old === null) { print_r(json_encode(['ok' => 
 	"foreach (config_get_path('staticroutes/route', []) as $r) { if (($r['gateway'] ?? '') === $k) { $used[] = 'static route ' . ($r['network'] ?? ''); } } " +
 	"foreach (config_get_path('interfaces', []) as $n => $c) { if (($c['gateway'] ?? '') === $k || ($c['gatewayv6'] ?? '') === $k) { $used[] = 'interface ' . $n; } } " +
 	"foreach (config_get_path('gateways/gateway_group', []) as $gg) { foreach ((array) ($gg['item'] ?? []) as $it) { if (strpos($it, $k . '|') === 0) { $used[] = 'gateway group ' . $gg['name']; } } } break; " +
+	"case 'gwgroup': foreach (config_get_path('filter/rule', []) as $r) { if (($r['gateway'] ?? '') === $k) { $used[] = 'firewall rule ' . ($r['descr'] ?? ''); } } " +
+	"foreach (['defaultgw4', 'defaultgw6'] as $d) { if (config_get_path('gateways/' . $d, '') === $k) { $used[] = 'default gateway (' . $d . ')'; } } " +
+	"foreach (config_get_path('staticroutes/route', []) as $r) { if (($r['gateway'] ?? '') === $k) { $used[] = 'static route ' . ($r['network'] ?? ''); } } " +
+	"foreach (['openvpn/openvpn-client', 'openvpn/openvpn-server', 'ipsec/phase1', 'dyndnses/dyndns', 'dnsupdates/dnsupdate'] as $pth) { foreach (config_get_path($pth, []) as $o) { if (($o['interface'] ?? '') === $k) { $used[] = $pth . ' ' . ($o['description'] ?? $o['descr'] ?? ''); } } } break; " +
 	"case 'vlan': case 'lagg': case 'bridge': foreach (config_get_path('interfaces', []) as $n => $c) { if (($c['if'] ?? '') === $k) { $used[] = 'interface ' . $n; } } " +
 	"foreach (config_get_path('vlans/vlan', []) as $v) { if (($v['if'] ?? '') === $k) { $used[] = 'VLAN ' . $v['vlanif']; } } " +
 	"foreach (config_get_path('laggs/lagg', []) as $l) { if ($has($l['members'] ?? '', $k)) { $used[] = 'LAGG ' . $l['laggif']; } } break; " +
@@ -100,7 +105,7 @@ const configItemDeleteBody = "if ($old === null) { print_r(json_encode(['ok' => 
 	"if ($in['list']) { unset($items[$idx]); $items = array_values($items); } else { unset($items[$k]); } " +
 	"config_set_path($in['path'], $items); if ($in['kind'] === 'interface') { config_del_path('dhcpd/' . $k); config_del_path('dhcpdv6/' . $k); } if ($in['kind'] === 'dhcp6map') { mark_subsystem_dirty('dhcpd6'); } " +
 	"$ok = write_config('Terraform: ' . $in['kind'] . ' ' . $k . ' deleted'); " +
-	"if ($ok && in_array($in['kind'], ['schedule', 'gateway', 'interface'], true)) { filter_configure(); } " +
+	"if ($ok && in_array($in['kind'], ['schedule', 'gateway', 'gwgroup', 'interface'], true)) { filter_configure(); } " +
 	"print_r(json_encode(['ok' => (bool) $ok])); })();"
 
 type configItemRequest struct {
