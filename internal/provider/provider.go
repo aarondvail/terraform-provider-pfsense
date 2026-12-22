@@ -210,6 +210,7 @@ func (p *pfSenseProvider) DataSources(_ context.Context) []func() datasource.Dat
 		NewDNSResolverHostOverridesDataSource,
 		NewFirewallAliasesDataSource,
 		NewSystemVersionDataSource,
+		NewInterfaceStatusDataSource,
 		NewDHCPv4StaticMappingsDataSource,
 		NewExecutePHPCommandDataSource,
 	}
