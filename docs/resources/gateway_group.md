@@ -12,7 +12,11 @@ Gateway group (System > Routing > Gateway Groups): failover or load balancing be
 
 Members must be gateways pfSense knows (including the automatic ones of VPN clients); a group can't share a gateway's name.
 
-Privileges required: `WebCfg - Diagnostics: Command`, `WebCfg - System: Gateways: Edit Gateway Groups`.
+Required Privileges:
+* Create: `WebCfg - Diagnostics: Command`, `WebCfg - System: Gateways: Edit Gateway Groups`
+* Read: `WebCfg - Diagnostics: Command`
+* Update: `WebCfg - Diagnostics: Command`, `WebCfg - System: Gateways: Edit Gateway Groups`
+* Delete: `WebCfg - Diagnostics: Command`, `WebCfg - System: Gateways: Edit Gateway Groups`
 
 ## Example Usage
 

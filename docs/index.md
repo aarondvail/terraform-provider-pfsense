@@ -4,15 +4,50 @@
 page_title: "pfsense Provider"
 description: |-
   Interact with pfSense https://www.pfsense.org/ firewall/router.
+
+  This is the aarondvail fork of marshallford/pfsense https://registry.terraform.io/providers/marshallford/pfsense/latest/docs: upstream plus features not merged there yet, released as <upstream>-vail.N. Tested with pfSense CE 2.9.2. Source and release notes: github.com/aarondvail/terraform-provider-pfsense https://github.com/aarondvail/terraform-provider-pfsense.
+
+  Added by the fork:
+
+  - DNS Forwarder: pfsense_dnsforwarder_hostoverride, data source pfsense_dnsforwarder_hostoverrides, action pfsense_dnsforwarder_apply
+  - NAT: pfsense_firewall_nat_port_forward, data source pfsense_firewall_nat_port_forwards, pfsense_firewall_nat_outbound
+  - Firewall: pfsense_firewall_filter_rules (ordered rules per interface or floating), pfsense_firewall_schedule
+  - Interfaces: pfsense_interface, pfsense_interface_vlan, pfsense_interface_bridge, pfsense_interface_lagg, data source pfsense_interface_status
+  - Routing: pfsense_gateway (renaming moves every reference), pfsense_gateway_group
+  - DHCP and IPv6: pfsense_dhcpv4_server, pfsense_dhcpv6_server (with Router Advertisements), pfsense_dhcpv6_staticmapping, pfsense_system_ipv6
+
+  These resources change only the fields they model, keeping everything else pfSense stores; write nothing when nothing changed; and refuse to delete what is still in use, listing what uses it.
 ---
 
 # pfsense Provider
 
 Interact with [pfSense](https://www.pfsense.org/) firewall/router.
 
+This is the **aarondvail fork** of [marshallford/pfsense](https://registry.terraform.io/providers/marshallford/pfsense/latest/docs): upstream plus features not merged there yet, released as `<upstream>-vail.N`. Tested with pfSense CE 2.9.2. Source and release notes: [github.com/aarondvail/terraform-provider-pfsense](https://github.com/aarondvail/terraform-provider-pfsense).
+
+Added by the fork:
+
+- **DNS Forwarder:** `pfsense_dnsforwarder_hostoverride`, data source `pfsense_dnsforwarder_hostoverrides`, action `pfsense_dnsforwarder_apply`
+- **NAT:** `pfsense_firewall_nat_port_forward`, data source `pfsense_firewall_nat_port_forwards`, `pfsense_firewall_nat_outbound`
+- **Firewall:** `pfsense_firewall_filter_rules` (ordered rules per interface or floating), `pfsense_firewall_schedule`
+- **Interfaces:** `pfsense_interface`, `pfsense_interface_vlan`, `pfsense_interface_bridge`, `pfsense_interface_lagg`, data source `pfsense_interface_status`
+- **Routing:** `pfsense_gateway` (renaming moves every reference), `pfsense_gateway_group`
+- **DHCP and IPv6:** `pfsense_dhcpv4_server`, `pfsense_dhcpv6_server` (with Router Advertisements), `pfsense_dhcpv6_staticmapping`, `pfsense_system_ipv6`
+
+These resources change only the fields they model, keeping everything else pfSense stores; write nothing when nothing changed; and refuse to delete what is still in use, listing what uses it.
+
 ## Example Usage
 
 ```terraform
+terraform {
+  required_providers {
+    pfsense = {
+      source  = "aarondvail/pfsense"
+      version = "0.22.0-vail.12"
+    }
+  }
+}
+
 # self-signed Web GUI certificate
 provider "pfsense" {
   url             = "https://192.168.1.1"

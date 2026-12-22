@@ -1,3 +1,12 @@
+terraform {
+  required_providers {
+    pfsense = {
+      source  = "aarondvail/pfsense"
+      version = "0.22.0-vail.12"
+    }
+  }
+}
+
 # self-signed Web GUI certificate
 provider "pfsense" {
   url             = "https://192.168.1.1"
