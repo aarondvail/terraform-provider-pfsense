@@ -2,6 +2,7 @@ package pfsense
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -940,4 +941,58 @@ func (pf *Client) DeleteGatewayGroup(ctx context.Context, name string) error {
 // resync for changed groups).
 func (pf *Client) ApplyGatewayGroupChanges(ctx context.Context) error {
 	return pf.postApply(ctx, "system_gateway_groups.php")
+}
+
+// gatewayRenameCommand renames a gateway in place and moves every reference with it (pfSense's own save
+// doesn't): firewall rules, static routes, gateway group members, the default gateways and interfaces.
+// Refused when the old name doesn't exist or the new one is already a gateway or group.
+const gatewayRenameCommand = "(function () { $in = json_decode(base64_decode('%s'), true); $old = $in['from']; $new = $in['to']; " +
+	"$items = config_get_path('gateways/gateway_item', []); $idx = null; " +
+	"foreach ($items as $i => $gw) { if (($gw['name'] ?? '') === $new) { print_r(json_encode(['ok' => false, 'error' => 'a gateway named ' . $new . ' already exists'])); return; } " +
+	"if (($gw['name'] ?? '') === $old) { $idx = $i; } } " +
+	"foreach (config_get_path('gateways/gateway_group', []) as $gg) { if (($gg['name'] ?? '') === $new) { print_r(json_encode(['ok' => false, 'error' => 'a gateway group named ' . $new . ' already exists'])); return; } } " +
+	"if ($idx === null) { print_r(json_encode(['ok' => false, 'error' => 'no gateway named ' . $old])); return; } " +
+	"$moved = []; config_set_path('gateways/gateway_item/' . $idx . '/name', $new); " +
+	"foreach (config_get_path('filter/rule', []) as $i => $r) { if (($r['gateway'] ?? '') === $old) { config_set_path('filter/rule/' . $i . '/gateway', $new); $moved[] = 'rule ' . ($r['descr'] ?? $i); } } " +
+	"foreach (config_get_path('staticroutes/route', []) as $i => $r) { if (($r['gateway'] ?? '') === $old) { config_set_path('staticroutes/route/' . $i . '/gateway', $new); $moved[] = 'route ' . ($r['network'] ?? $i); } } " +
+	"foreach (config_get_path('gateways/gateway_group', []) as $i => $gg) { $its = (array) ($gg['item'] ?? []); $ch = false; " +
+	"foreach ($its as $j => $it) { if (strpos($it, $old . '|') === 0) { $its[$j] = $new . substr($it, strlen($old)); $ch = true; } } " +
+	"if ($ch) { config_set_path('gateways/gateway_group/' . $i . '/item', $its); mark_subsystem_dirty('gwgroup.' . $gg['name']); $moved[] = 'group ' . $gg['name']; } } " +
+	"foreach (['defaultgw4', 'defaultgw6'] as $d) { if (config_get_path('gateways/' . $d, '') === $old) { config_set_path('gateways/' . $d, $new); $moved[] = $d; } } " +
+	"foreach (config_get_path('interfaces', []) as $n => $c) { foreach (['gateway', 'gatewayv6'] as $f) { if (($c[$f] ?? '') === $old) { config_set_path('interfaces/' . $n . '/' . $f, $new); $moved[] = 'interface ' . $n; } } } " +
+	"if (!write_config('Terraform: gateway ' . $old . ' renamed to ' . $new)) { print_r(json_encode(['ok' => false, 'error' => 'write_config failed'])); return; } " +
+	"mark_subsystem_dirty('staticroutes'); print_r(json_encode(['ok' => true, 'moved' => $moved])); })();"
+
+func gatewayRenamePHP(from, to string) string {
+	data, _ := json.Marshal(map[string]string{"from": from, "to": to})
+
+	return fmt.Sprintf(gatewayRenameCommand, base64.StdEncoding.EncodeToString(data))
+}
+
+// RenameGateway renames a gateway and updates rules, routes, groups, default gateways and interfaces that use it.
+func (pf *Client) RenameGateway(ctx context.Context, from, to string) ([]string, error) {
+	if !aliasNameRe.MatchString(to) {
+		return nil, fmt.Errorf("%w, gateway name %q: letters, digits and _ (up to 31)", ErrClientValidation, to)
+	}
+
+	var resp struct {
+		OK    bool     `json:"ok"`
+		Error string   `json:"error"`
+		Moved []string `json:"moved"`
+	}
+
+	unlock := pf.write(&pf.mutexes.ConfigItems)
+	err := pf.executePHPCommand(ctx, gatewayRenamePHP(from, to), &resp)
+
+	unlock()
+
+	if err != nil {
+		return nil, fmt.Errorf("%w gateway rename, %w", ErrUpdateOperationFailed, err)
+	}
+
+	if !resp.OK {
+		return nil, fmt.Errorf("%w gateway rename, %w: %s", ErrUpdateOperationFailed, ErrServerValidation, resp.Error)
+	}
+
+	return resp.Moved, nil
 }

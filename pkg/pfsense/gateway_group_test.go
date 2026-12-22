@@ -3,6 +3,7 @@ package pfsense
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -44,5 +45,14 @@ func TestGatewayGroup(t *testing.T) {
 		if bad.validate() == nil {
 			t.Errorf("expected error for %+v", bad)
 		}
+	}
+}
+
+func TestGatewayRenameCommandEncodesNames(t *testing.T) {
+	t.Parallel()
+
+	cmd := gatewayRenamePHP("PIASWEDEN_VPNV4", "x'); system('id")
+	if strings.Contains(cmd, "PIASWEDEN") || strings.Contains(cmd, "system('id") {
+		t.Fatal("names must only travel base64-encoded")
 	}
 }
