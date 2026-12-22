@@ -17,3 +17,12 @@
 - [ ] Add timeouts
 - [ ] Smoke test nil vs empty slice/string/etc
 - [ ] Smoke test case where apply fails after change to host/domain override
+
+## aarondvail fork
+
+- [ ] OpenVPN clients and servers (so PIA-style tunnels can be adopted instead of built in the GUI)
+- [ ] IPsec
+- [ ] WireGuard (and clean up an unused WireGuard setup)
+- [ ] DNS Forwarder host override delete: check pfSense's reply and retry when the box is busy (a delete during a large apply reported "still exists")
+- [ ] Gateway: option to skip the monitor static route (`dpinger_dont_add_static_route`)
+- [ ] Regenerate docs with `make docs` (pages for the fork's resources were rendered from the schema outside tfplugindocs)

@@ -396,9 +396,9 @@ func (r *GatewayResource) Metadata(_ context.Context, req resource.MetadataReque
 
 func (r *GatewayResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Gateway (System > Routing > Gateways). Deleting one that a rule, route, interface or group uses is refused.",
+		Description: "Gateway (System > Routing > Gateways). Changing name renames it in place and moves every reference to it. Deleting one that a rule, route, interface or group uses is refused.",
 		MarkdownDescription: "[Gateway](https://docs.netgate.com/pfsense/en/latest/routing/gateway-configure.html) " +
-			"(System > Routing > Gateways). Deleting one that a rule, route, interface or group uses is refused." +
+			"(System > Routing > Gateways). Changing `name` renames it in place and moves every reference to it. Deleting one that a rule, route, interface or group uses is refused." +
 			privilegesMarkdown(pfsense.Gateway{}),
 		Attributes: map[string]schema.Attribute{
 			"name": ciReq("Gateway name, e.g. 'WAN_DHCP'. Changing it renames the gateway in place and moves every rule, " +

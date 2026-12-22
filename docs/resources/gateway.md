@@ -3,12 +3,12 @@
 page_title: "pfsense_gateway Resource - terraform-provider-pfsense"
 subcategory: ""
 description: |-
-  Gateway https://docs.netgate.com/pfsense/en/latest/routing/gateway-configure.html (System > Routing > Gateways). Deleting one that a rule, route, interface or group uses is refused.
+  Gateway https://docs.netgate.com/pfsense/en/latest/routing/gateway-configure.html (System > Routing > Gateways). Changing name renames it in place and moves every reference to it. Deleting one that a rule, route, interface or group uses is refused.
 ---
 
 # pfsense_gateway (Resource)
 
-[Gateway](https://docs.netgate.com/pfsense/en/latest/routing/gateway-configure.html) (System > Routing > Gateways). Deleting one that a rule, route, interface or group uses is refused.
+[Gateway](https://docs.netgate.com/pfsense/en/latest/routing/gateway-configure.html) (System > Routing > Gateways). Changing `name` renames it in place and moves every reference to it. Deleting one that a rule, route, interface or group uses is refused.
 
 Required Privileges:
 * Create: `WebCfg - Diagnostics: Command`, `WebCfg - System: Gateways`

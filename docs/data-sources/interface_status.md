@@ -10,7 +10,8 @@ description: |-
 
 Live status of one interface, as Status > Interfaces shows it (addresses it has right now, e.g. the WAN address from the ISP). Read on every plan; changes nothing.
 
-Privileges required: `WebCfg - Diagnostics: Command`.
+Required Privileges:
+* Read: `WebCfg - Diagnostics: Command`
 
 ## Example Usage
 
