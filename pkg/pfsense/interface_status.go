@@ -5,6 +5,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
+	"strconv"
+	"strings"
 )
 
 // InterfaceStatus is what Status > Interfaces shows for one interface, read live (not from the config).
@@ -56,5 +59,28 @@ func (pf *Client) GetInterfaceStatus(ctx context.Context, name string) (*Interfa
 		return nil, fmt.Errorf("%w interface status, %w", ErrUnableToParse, err)
 	}
 
+	s.IPv4Prefix = maskToPrefixLength(s.IPv4Prefix)
+	s.IPv6Prefix = maskToPrefixLength(s.IPv6Prefix)
+
 	return &s, nil
+}
+
+// maskToPrefixLength turns a dotted netmask ("255.255.255.0", what pfSense reports for DHCP) into a prefix
+// length ("24"); a prefix length or anything else is returned as it is.
+func maskToPrefixLength(v string) string {
+	if !strings.Contains(v, ".") {
+		return v
+	}
+
+	ip := net.ParseIP(v).To4()
+	if ip == nil {
+		return v
+	}
+
+	ones, bits := net.IPMask(ip).Size()
+	if bits == 0 {
+		return v // not a contiguous mask
+	}
+
+	return strconv.Itoa(ones)
 }
