@@ -20,6 +20,7 @@ const (
 	PrivInterfacesLAGG                = "WebCfg - Interfaces: LAGG:"
 	PrivFirewallRules                 = "WebCfg - Firewall: Rules"
 	PrivDHCPv6Server                  = "WebCfg - Services: DHCPv6 Server"
+	PrivSystemGatewayGroups           = "WebCfg - System: Gateways: Edit Gateway Groups"
 	PrivDHCPv6StaticMapping           = "WebCfg - Services: DHCPv6 Server: Edit static mapping"
 	PrivSystemAdvancedNetworking      = "WebCfg - System: Advanced: Networking"
 	PrivFirewallNATOutbound           = "WebCfg - Firewall: NAT: Outbound"

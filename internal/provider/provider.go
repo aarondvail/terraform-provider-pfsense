@@ -224,6 +224,7 @@ func (p *pfSenseProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewFirewallFilterRulesResource,
 		NewScheduleResource,
 		NewGatewayResource,
+		NewGatewayGroupResource,
 		NewInterfaceResource,
 		NewVLANResource,
 		NewBridgeResource,

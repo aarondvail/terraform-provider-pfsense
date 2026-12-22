@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -755,4 +756,188 @@ func (pf *Client) ListInterfaceNames(ctx context.Context) ([]string, error) {
 	sort.Strings(names)
 
 	return names, nil
+}
+
+// ---------------------------------------------------------------- gateway groups
+
+// GatewayGroup is a failover / load-balance group of gateways (System > Routing > Gateway Groups). Members on
+// the same tier share load; a higher tier is used only when every lower tier is out.
+type GatewayGroup struct {
+	Name               string
+	Members            []GatewayGroupMember
+	Trigger            string
+	KeepFailoverStates string
+	Description        string
+}
+
+type GatewayGroupMember struct {
+	Gateway   string
+	Tier      int
+	VirtualIP string // "address" = the interface address
+}
+
+var GatewayGroupTriggers = []string{"down", "downloss", "downlatency", "downlosslatency"} //nolint:gochecknoglobals
+
+func (GatewayGroup) Privileges() Privileges {
+	return Privileges{
+		Create: []string{PrivDiagnosticsCommand, PrivSystemGatewayGroups},
+		Read:   []string{PrivDiagnosticsCommand},
+		Update: []string{PrivDiagnosticsCommand, PrivSystemGatewayGroups},
+		Delete: []string{PrivDiagnosticsCommand, PrivSystemGatewayGroups},
+	}
+}
+
+func parseGatewayGroup(item map[string]json.RawMessage) GatewayGroup {
+	g := GatewayGroup{Name: rawString(item, "name"), Trigger: rawString(item, "trigger"),
+		KeepFailoverStates: rawString(item, "keep_failover_states"), Description: rawString(item, "descr")}
+
+	for _, it := range rawStrings(item, "item") {
+		parts := strings.SplitN(it, "|", 3)
+		m := GatewayGroupMember{Gateway: parts[0], VirtualIP: "address"}
+
+		if len(parts) > 1 {
+			m.Tier, _ = strconv.Atoi(parts[1])
+		}
+
+		if len(parts) > 2 && parts[2] != "" {
+			m.VirtualIP = parts[2]
+		}
+
+		g.Members = append(g.Members, m)
+	}
+
+	return g
+}
+
+func (g GatewayGroup) validate() error {
+	if !aliasNameRe.MatchString(g.Name) {
+		return fmt.Errorf("%w, gateway group name %q: letters, digits and _ (up to 31)", ErrClientValidation, g.Name)
+	}
+
+	if len(g.Members) == 0 {
+		return fmt.Errorf("%w, gateway group %s needs at least one member", ErrClientValidation, g.Name)
+	}
+
+	seen := map[string]bool{}
+
+	for _, m := range g.Members {
+		if m.Tier < 1 || m.Tier > 5 {
+			return fmt.Errorf("%w, gateway group %s: %s tier must be 1-5", ErrClientValidation, g.Name, m.Gateway)
+		}
+
+		if seen[m.Gateway] {
+			return fmt.Errorf("%w, gateway group %s lists %s twice", ErrClientValidation, g.Name, m.Gateway)
+		}
+
+		seen[m.Gateway] = true
+	}
+
+	if !inList(g.Trigger, GatewayGroupTriggers) {
+		return fmt.Errorf("%w, trigger %q: one of %v", ErrClientValidation, g.Trigger, GatewayGroupTriggers)
+	}
+
+	if g.KeepFailoverStates != "" && g.KeepFailoverStates != "keep" && g.KeepFailoverStates != "kill" {
+		return fmt.Errorf("%w, keep_failover_states %q: 'keep', 'kill' or unset", ErrClientValidation, g.KeepFailoverStates)
+	}
+
+	return nil
+}
+
+func (g GatewayGroup) request() configItemRequest {
+	req := configKindGWGroup.request(g.Name)
+
+	items := make([]string, 0, len(g.Members))
+	for _, m := range g.Members {
+		vip := m.VirtualIP
+		if vip == "" {
+			vip = "address"
+		}
+
+		items = append(items, fmt.Sprintf("%s|%d|%s", m.Gateway, m.Tier, vip))
+	}
+
+	req.Set = map[string]any{"item": items, "trigger": g.Trigger, "keep_failover_states": setOrNil(g.KeepFailoverStates),
+		"descr": setOrNil(g.Description)}
+
+	return req
+}
+
+func (pf *Client) GetGatewayGroup(ctx context.Context, name string) (*GatewayGroup, error) {
+	defer pf.read(&pf.mutexes.ConfigItems)()
+
+	item, err := pf.getConfigItem(ctx, configKindGWGroup, name)
+	if err != nil {
+		return nil, fmt.Errorf("%w gateway group, %w", ErrGetOperationFailed, err)
+	}
+
+	g := parseGatewayGroup(item)
+
+	return &g, nil
+}
+
+func (pf *Client) SetGatewayGroup(ctx context.Context, g GatewayGroup) (*GatewayGroup, error) {
+	if err := g.validate(); err != nil {
+		return nil, err
+	}
+
+	defer pf.write(&pf.mutexes.ConfigItems)()
+
+	// A member pfSense doesn't know is saved without complaint but routes nothing, so check first.
+	var known []string
+	if err := pf.executePHPCommand(ctx, gatewayNamesCommand, &known); err != nil {
+		return nil, fmt.Errorf("%w gateway names, %w", ErrGetOperationFailed, err)
+	}
+
+	if err := g.checkMembers(known); err != nil {
+		return nil, err
+	}
+
+	if _, err := pf.setConfigItem(ctx, g.request()); err != nil {
+		return nil, fmt.Errorf("%w gateway group, %w", ErrCreateOperationFailed, err)
+	}
+
+	item, err := pf.getConfigItem(ctx, configKindGWGroup, g.Name)
+	if err != nil {
+		return nil, fmt.Errorf("%w gateway group, %w", ErrGetOperationFailed, err)
+	}
+
+	got := parseGatewayGroup(item)
+
+	return &got, nil
+}
+
+// gatewayNamesCommand lists every gateway pfSense knows, the automatic dynamic ones (VPN clients) included.
+const gatewayNamesCommand = "(function () { print_r(json_encode(array_values(array_map('strval', array_keys(get_gateways()))))); })();"
+
+func (g GatewayGroup) checkMembers(known []string) error {
+	for _, m := range g.Members {
+		if !inList(m.Gateway, known) {
+			return fmt.Errorf("%w, gateway group %s: pfSense has no gateway %q (it has %s)", ErrClientValidation, g.Name, m.Gateway,
+				strings.Join(known, ", "))
+		}
+	}
+
+	if inList(g.Name, known) {
+		return fmt.Errorf("%w, gateway group name %s is already a gateway's name", ErrClientValidation, g.Name)
+	}
+
+	return nil
+}
+
+// DeleteGatewayGroup is refused while rules, routes, the default gateway or a VPN/DynDNS uses the group (the GUI
+// instead silently strips the gateway from rules, which would change where their traffic goes).
+func (pf *Client) DeleteGatewayGroup(ctx context.Context, name string) error {
+	defer pf.write(&pf.mutexes.ConfigItems)()
+
+	if err := pf.deleteConfigItem(ctx, configKindGWGroup, name); err != nil {
+		return fmt.Errorf("%w gateway group, %w", ErrDeleteOperationFailed, err)
+	}
+
+	return nil
+}
+
+// ApplyGatewayGroupChanges presses Apply on System > Routing > Gateway Groups (routing, filter reload, OpenVPN
+// resync for changed groups).
+func (pf *Client) ApplyGatewayGroupChanges(ctx context.Context) error {
+	return pf.postApply(ctx, "system_gateway_groups.php")
 }
